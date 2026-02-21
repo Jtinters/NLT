@@ -1,567 +1,1627 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Aktuarieller NLT-Simulator (PKV)</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    
-    <!-- Tailwind Configuration für Animationen -->
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
-                    animation: {
-                        'fade-in-up': 'fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards',
-                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-                    },
-                    keyframes: {
-                        fadeInUp: {
-                            '0%': { opacity: '0', transform: 'translateY(20px)' },
-                            '100%': { opacity: '1', transform: 'translateY(0)' },
-                        }
-                    }
-                }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aktuarieller NLT-Simulator (PKV Pro)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ["Plus Jakarta Sans", "ui-sans-serif", "system-ui"]
+          },
+          colors: {
+            brand: {
+              50: "#eef6ff",
+              100: "#daeaff",
+              500: "#1d4ed8",
+              700: "#1e3a8a"
             }
+          },
+          keyframes: {
+            fadeInUp: {
+              "0%": { opacity: "0", transform: "translateY(16px)" },
+              "100%": { opacity: "1", transform: "translateY(0)" }
+            }
+          },
+          animation: {
+            "fade-in-up": "fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards"
+          }
         }
-    </script>
+      }
+    };
+  </script>
 
-    <style>
-        body {
-            background-color: #f8fafc;
-            /* Smoother Scrollbar */
-            scrollbar-width: thin;
-            scrollbar-color: #cbd5e1 #f1f5f9;
-        }
-        ::-webkit-scrollbar { width: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  <style>
+    :root {
+      --surface: #ffffffcc;
+      --surface-border: #ffffff9a;
+      --ink: #0f172a;
+      --ink-soft: #475569;
+      --ok: #16a34a;
+      --warn: #ea580c;
+      --danger: #dc2626;
+    }
 
-        /* Glassmorphism Effect */
-        .glass-card {
-            background: rgba(255, 255, 255, 0.85);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.3);
-            box-shadow: 0 10px 40px -10px rgba(0,0,0,0.05);
-        }
+    body {
+      background:
+        radial-gradient(circle at 12% 12%, #dbeafe 0%, transparent 36%),
+        radial-gradient(circle at 86% 4%, #e2e8f0 0%, transparent 34%),
+        linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+      scrollbar-width: thin;
+      scrollbar-color: #94a3b8 transparent;
+    }
 
-        /* Animation Delays */
-        .delay-100 { animation-delay: 100ms; }
-        .delay-200 { animation-delay: 200ms; }
-        .delay-300 { animation-delay: 300ms; }
-        .delay-400 { animation-delay: 400ms; }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
 
-        input[type="number"] {
-            transition: all 0.3s ease;
-        }
-        input[type="number"]:focus {
-            transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.15);
-        }
-    </style>
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 999px;
+    }
+
+    .glass {
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--surface-border);
+      box-shadow: 0 16px 38px -18px rgba(15, 23, 42, 0.18);
+    }
+
+    .anim-delay-1 {
+      animation-delay: 80ms;
+    }
+
+    .anim-delay-2 {
+      animation-delay: 170ms;
+    }
+
+    .anim-delay-3 {
+      animation-delay: 260ms;
+    }
+
+    .input-invalid {
+      border-color: #ef4444 !important;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
+    }
+
+    .help-trigger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .help-trigger:hover,
+    .help-trigger:focus-visible {
+      border-color: #94a3b8;
+      box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.2);
+      outline: none;
+    }
+
+    #helpTooltip {
+      position: fixed;
+      z-index: 70;
+      max-width: 320px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      background: rgba(15, 23, 42, 0.95);
+      color: #e2e8f0;
+      font-size: 12px;
+      line-height: 1.45;
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%, calc(-100% - 10px));
+      transition: opacity 120ms ease;
+    }
+
+    #helpTooltip.is-visible {
+      opacity: 1;
+    }
+
+    #helpTooltip.below {
+      transform: translate(-50%, 10px);
+    }
+  </style>
 </head>
-<body class="text-slate-800 p-4 md:p-8 antialiased selection:bg-blue-200">
 
-    <div class="max-w-7xl mx-auto space-y-8">
-        <!-- Header -->
-        <header class="glass-card rounded-3xl p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 animate-fade-in-up opacity-0">
-            <div>
-                <div class="flex items-center gap-3 mb-2">
-                    <div class="p-2 bg-blue-100 text-blue-600 rounded-lg">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
-                    </div>
-                    <h1 class="text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight">Aktuarieller NLT-Simulator</h1>
-                </div>
-                <p class="text-slate-500 font-medium ml-11">Abbau der Alterungsrückstellung nach § 153 VAG</p>
-            </div>
-            <div class="bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-700 px-5 py-2.5 rounded-full text-sm font-semibold border border-blue-100 shadow-sm flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
-                Fallstudie "Herr Müller"
-            </div>
-        </header>
-
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            
-            <!-- Sidebar: Inputs -->
-            <div class="lg:col-span-4 space-y-6 opacity-0 animate-fade-in-up delay-100">
-                <div class="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-7 border border-slate-100 relative overflow-hidden">
-                    <div class="absolute top-0 right-0 w-32 h-32 bg-slate-50 rounded-bl-full -z-10"></div>
-                    
-                    <h2 class="text-xl font-bold mb-6 flex items-center gap-2 text-slate-800">
-                        Tarifparameter
-                    </h2>
-                    
-                    <div class="space-y-5 relative z-10">
-                        <!-- Phase 1 Inputs -->
-                        <div class="group p-5 bg-gradient-to-b from-slate-50 to-white rounded-2xl border border-slate-200 shadow-sm transition-all hover:shadow-md">
-                            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
-                                <span class="w-4 h-px bg-slate-300"></span> Phase 1: Aufbau
-                            </h3>
-                            <div class="space-y-4">
-                                <div>
-                                    <label class="block text-sm font-medium text-slate-600 mb-1.5">Eintrittsalter bei Abschluss</label>
-                                    <div class="relative">
-                                        <input type="number" id="entryAge" value="30" class="w-full pl-4 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-slate-700 font-semibold">
-                                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm">Jahre</span>
-                                    </div>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-slate-600 mb-1.5">Monatlicher Sparanteil (AR)</label>
-                                    <div class="relative">
-                                        <input type="number" id="savingsPortion" value="150" class="w-full pl-4 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-slate-700 font-semibold">
-                                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm">€</span>
-                                    </div>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-slate-600 mb-1.5">Dauer der regulären Zahlung</label>
-                                    <div class="relative">
-                                        <input type="number" id="yearsNormal" value="5" class="w-full pl-4 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-slate-700 font-semibold">
-                                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm">Jahre</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Phase 2 Inputs -->
-                        <div class="group p-5 bg-gradient-to-b from-red-50/50 to-white rounded-2xl border border-red-100 shadow-sm transition-all hover:shadow-md">
-                            <h3 class="text-xs font-bold text-red-400 uppercase tracking-widest mb-4 flex items-center gap-2">
-                                <span class="w-4 h-px bg-red-200"></span> Phase 2: Krise (NLT)
-                            </h3>
-                            <div class="space-y-4">
-                                <div>
-                                    <label class="block text-sm font-medium text-red-700 mb-1.5">Kalkulierte NLT-Prämie</label>
-                                    <div class="relative">
-                                        <input type="number" id="nltPremium" value="120" class="w-full pl-4 pr-10 py-2.5 bg-white border border-red-200 rounded-xl focus:ring-4 focus:ring-red-500/10 focus:border-red-500 outline-none text-slate-700 font-semibold">
-                                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-red-300 text-sm">€</span>
-                                    </div>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-red-700 mb-1.5">Verweildauer im Notlagentarif</label>
-                                    <div class="relative">
-                                        <input type="number" id="yearsNlt" value="5" class="w-full pl-4 pr-10 py-2.5 bg-white border border-red-200 rounded-xl focus:ring-4 focus:ring-red-500/10 focus:border-red-500 outline-none text-slate-700 font-semibold">
-                                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-red-300 text-sm">Jahre</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Phase 3 Inputs: Rückkehr -->
-                        <div class="group p-5 bg-gradient-to-b from-indigo-50/50 to-white rounded-2xl border border-indigo-100 shadow-sm transition-all hover:shadow-md">
-                            <h3 class="text-xs font-bold text-indigo-500 uppercase tracking-widest mb-4 flex items-center gap-2">
-                                <span class="w-4 h-px bg-indigo-200"></span> Phase 3: Reaktivierung
-                            </h3>
-                            <div class="space-y-4">
-                                <div>
-                                    <label class="block text-sm font-medium text-indigo-800 mb-1.5">Ursprünglicher Monatsbeitrag</label>
-                                    <div class="relative">
-                                        <input type="number" id="originalPremium" value="600" class="w-full pl-4 pr-10 py-2.5 bg-white border border-indigo-200 rounded-xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none text-slate-700 font-semibold">
-                                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-indigo-300 text-sm">€</span>
-                                    </div>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-indigo-800 mb-1.5">Alter bei Renteneintritt (Ziel)</label>
-                                    <div class="relative">
-                                        <input type="number" id="retirementAge" value="65" class="w-full pl-4 pr-10 py-2.5 bg-white border border-indigo-200 rounded-xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none text-slate-700 font-semibold">
-                                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-indigo-300 text-sm">Jahre</span>
-                                    </div>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-indigo-800 mb-1.5">Angenommene Tarifsteigerung (BAP)</label>
-                                    <div class="relative">
-                                        <input type="number" id="bapPercent" value="15" class="w-full pl-4 pr-10 py-2.5 bg-white border border-indigo-200 rounded-xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none text-slate-700 font-semibold">
-                                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-indigo-300 text-sm">%</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Results Data & Chart -->
-            <div class="lg:col-span-8 space-y-8">
-                
-                <!-- KPI Cards -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-5 opacity-0 animate-fade-in-up delay-200">
-                    <!-- Card 1 -->
-                    <div class="bg-white p-6 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 transition-transform hover:-translate-y-1 duration-300">
-                        <div class="text-sm font-medium text-slate-400 mb-2">Aufgebaute Rückstellung (Start)</div>
-                        <div class="text-3xl font-extrabold text-slate-800" id="valInitialReserve" data-value="0">0 €</div>
-                        <div class="text-sm font-medium text-blue-500 mt-3 bg-blue-50 inline-block px-3 py-1 rounded-full" id="valInitialAge">Alter: 35 Jahre</div>
-                    </div>
-                    <!-- Card 2 -->
-                    <div class="bg-gradient-to-br from-red-50 to-white p-6 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-red-100 relative overflow-hidden transition-transform hover:-translate-y-1 duration-300">
-                        <div class="absolute -right-4 -top-4 w-24 h-24 bg-red-100 rounded-full blur-2xl opacity-50"></div>
-                        <div class="text-sm font-medium text-red-400 mb-2 relative z-10">Monatliche 25%-Entnahme</div>
-                        <div class="text-3xl font-extrabold text-red-600 relative z-10" id="valMonthlyDepletion" data-value="0">0 €</div>
-                        <div class="text-sm font-medium text-red-500 mt-3 bg-red-100/50 inline-block px-3 py-1 rounded-full relative z-10" id="valNetPayment">Zu zahlender Beitrag: 90 €</div>
-                    </div>
-                    <!-- Card 3 -->
-                    <div class="bg-gradient-to-br from-slate-800 to-slate-900 p-6 rounded-3xl shadow-xl border border-slate-700 text-white relative overflow-hidden transition-transform hover:-translate-y-1 duration-300">
-                        <div class="absolute right-0 bottom-0 w-32 h-32 bg-indigo-500 rounded-full blur-3xl opacity-20"></div>
-                        <div class="text-sm font-medium text-slate-300 mb-2 relative z-10">Verbleibende Rückstellung</div>
-                        <div class="text-3xl font-extrabold text-white relative z-10" id="valRemainingReserve" data-value="0">0 €</div>
-                        <div class="text-sm font-medium text-indigo-200 mt-3 bg-indigo-500/20 inline-block px-3 py-1 rounded-full relative z-10">Am Ende der NLT-Phase</div>
-                    </div>
-                </div>
-
-                <!-- Analysis Alert -->
-                <div class="bg-white border-l-4 border-orange-500 rounded-r-3xl rounded-l-md p-6 lg:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] opacity-0 animate-fade-in-up delay-300">
-                    <div class="flex items-start gap-4">
-                        <div class="p-3 bg-orange-100 text-orange-600 rounded-2xl hidden md:block">
-                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
-                        </div>
-                        <div class="flex-1">
-                            <h3 class="text-xl font-bold text-slate-900 mb-2">Die aktuarielle Gefahr: Die Deckungslücke</h3>
-                            <p class="text-slate-600 mb-6 leading-relaxed">
-                                Während der NLT-Phase werden nominal zwar nur <span id="textTotalDepleted" data-value="0" class="font-bold text-slate-900">0 €</span> aktiv verbraucht. 
-                                Das eigentliche Problem ist jedoch der <strong>fehlende Ansparprozess</strong> (passiver Abbau). Es entsteht eine massive Finanzierungslücke.
-                            </p>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div class="bg-slate-50 rounded-2xl p-5 border border-slate-100">
-                                    <div class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Soll-Rückstellung</div>
-                                    <div class="text-2xl font-extrabold text-slate-800" id="valTargetReserve" data-value="0">0 €</div>
-                                    <div class="text-xs text-slate-500 mt-1">Notwendig für Beitragsstabilität</div>
-                                </div>
-                                <div class="bg-red-50/50 rounded-2xl p-5 border border-red-100">
-                                    <div class="text-xs font-bold text-red-500 uppercase tracking-widest mb-1 flex items-center gap-1">
-                                        Fehlendes Kapital (Lücke)
-                                    </div>
-                                    <div class="text-2xl font-extrabold text-red-600" id="valGap" data-value="0">0 €</div>
-                                    <div class="text-xs text-red-400 mt-1">Muss nachfinanziert werden</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Beitragsschock Box -->
-                <div class="bg-gradient-to-br from-indigo-900 via-slate-900 to-black rounded-3xl p-6 lg:p-8 shadow-2xl border border-indigo-500/30 text-white relative overflow-hidden opacity-0 animate-fade-in-up delay-400">
-                    <!-- Dekorativer Hintergrund -->
-                    <div class="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
-                    <div class="absolute bottom-0 left-0 w-48 h-48 bg-purple-500/10 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2"></div>
-                    
-                    <h3 class="text-2xl font-bold mb-4 flex items-center gap-3 relative z-10">
-                        <span class="p-2 bg-indigo-500/20 text-indigo-300 rounded-xl">
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
-                        </span>
-                        Der Beitragsschock bei Reaktivierung
-                    </h3>
-                    <p class="text-slate-300 mb-8 max-w-2xl relative z-10 text-sm leading-relaxed">
-                        Bei der Rückkehr in den Normaltarif berechnet sich die neue Prämie aus den zwischenzeitlichen Tariferhöhungen (BAP) und dem monatlichen Aufschlag, um die entstandene Lücke bis zur Rente (Alter <span id="textRetirementAge" class="font-bold text-white"></span> Jahre) aufzufüllen.
-                    </p>
-                    
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 relative z-10">
-                        <div class="bg-white/5 backdrop-blur-md p-5 rounded-2xl border border-white/10">
-                            <div class="text-xs font-medium text-indigo-300 uppercase tracking-wider mb-2">Alte Prämie</div>
-                            <div class="text-3xl font-bold text-slate-200" id="valOldPremium" data-value="0">0 €</div>
-                            <div class="text-xs text-slate-400 mt-2">Vor der Krise</div>
-                        </div>
-                        
-                        <div class="bg-gradient-to-b from-indigo-500/20 to-purple-500/20 backdrop-blur-md p-5 rounded-2xl border border-indigo-400/30 transform md:-translate-y-2 shadow-lg shadow-indigo-500/20">
-                            <div class="text-xs font-medium text-indigo-200 uppercase tracking-wider mb-2 flex items-center gap-2">
-                                NEUE Prämie 
-                                <span class="relative flex h-2 w-2">
-                                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                                  <span class="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
-                                </span>
-                            </div>
-                            <div class="text-4xl font-extrabold text-white" id="valNewPremium" data-value="0">0 €</div>
-                            <div class="text-sm font-semibold text-red-400 mt-2 bg-red-500/10 inline-block px-2 py-1 rounded" id="valPremiumIncrease" data-value="0">+ 0 € Erhöhung</div>
-                        </div>
-                        
-                        <div class="bg-white/5 backdrop-blur-md p-5 rounded-2xl border border-white/10 flex flex-col justify-center gap-3">
-                            <div class="flex justify-between items-center pb-3 border-b border-white/10">
-                                <span class="text-sm text-slate-400">Davon BAP-Effekt:</span>
-                                <span class="font-bold text-slate-200" id="valBapEffect" data-value="0">+ 0 €</span>
-                            </div>
-                            <div class="flex justify-between items-center">
-                                <span class="text-sm text-slate-400">Lücken-Refinanzierung:</span>
-                                <span class="font-bold text-red-400" id="valSurcharge" data-value="0">+ 0 €</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Chart Container -->
-                <div class="bg-white p-6 lg:p-8 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 opacity-0 animate-fade-in-up delay-400">
-                    <h3 class="text-xl font-bold text-slate-900 mb-6">Verlauf der Alterungsrückstellung (Ist vs. Soll)</h3>
-                    <div class="w-full h-96">
-                        <canvas id="reserveChart"></canvas>
-                    </div>
-                </div>
-
-            </div>
+<body class="p-4 text-slate-800 antialiased md:p-8">
+  <div class="mx-auto max-w-7xl space-y-7">
+    <header class="glass animate-fade-in-up rounded-3xl p-7 opacity-0 md:p-8">
+      <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+        <div class="space-y-2">
+          <p class="inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-brand-700">
+            PKV Analysewerkzeug
+          </p>
+          <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 md:text-4xl">
+            Aktuarieller NLT-Simulator
+          </h1>
+          <p class="text-sm font-medium text-slate-600 md:text-base">
+            Professionelle Modellierung der Alterungsrückstellung bei Wechsel in den Notlagentarif (inkl. Zins- und Refinanzierungslogik)
+          </p>
         </div>
+
+        <div class="rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50 to-white p-4">
+          <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">Modellhinweis</p>
+          <p class="mt-1 text-sm text-blue-900">
+            Standardmäßig mit 25%-Entnahme und jährlicher BAP-Steigerung während der NLT-Phase.
+          </p>
+        </div>
+      </div>
+    </header>
+
+    <div class="grid grid-cols-1 gap-7 lg:grid-cols-12">
+      <aside class="space-y-6 lg:col-span-4">
+        <section class="animate-fade-in-up anim-delay-1 glass rounded-3xl p-6 opacity-0">
+          <div class="mb-5 flex items-center justify-between gap-3">
+            <h2 class="text-lg font-bold text-slate-900">Parameter</h2>
+            <select
+              id="presetSelect"
+              class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none ring-blue-200 transition focus:ring-4"
+              aria-label="Szenario auswählen"
+            >
+              <option value="baseline">Basisfall</option>
+              <option value="short">Kurze NLT-Phase</option>
+              <option value="stress">Stressfall</option>
+              <option value="late_return">Späte Reaktivierung</option>
+            </select>
+          </div>
+
+          <div class="space-y-4" id="inputGroups">
+            <div class="rounded-2xl border border-slate-200 bg-white p-4">
+              <p class="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">Phase 1: Aufbau</p>
+              <div class="space-y-3">
+                <label class="block">
+                  <span class="mb-1 block text-sm font-medium text-slate-700">Eintrittsalter</span>
+                  <input id="entryAge" type="number" min="0" max="95" step="1" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 font-semibold text-slate-800 outline-none ring-blue-200 transition focus:ring-4" />
+                </label>
+                <label class="block">
+                  <span class="mb-1 flex items-center gap-2 text-sm font-medium text-slate-700">
+                    Monatlicher Sparanteil (AR)
+                    <button type="button" class="help-trigger" data-help="Der Teil des Monatsbeitrags, der in die Alterungsrueckstellung fliesst. Hoeherer Wert bedeutet mehr Puffer fuer spaetere Jahre." aria-label="Hilfe zum Sparanteil">!</button>
+                  </span>
+                  <input id="savingsPortion" type="number" min="0" max="10000" step="1" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 font-semibold text-slate-800 outline-none ring-blue-200 transition focus:ring-4" />
+                </label>
+                <label class="block">
+                  <span class="mb-1 flex items-center gap-2 text-sm font-medium text-slate-700">
+                    Dauer regulaere Zahlung (Jahre)
+                    <button type="button" class="help-trigger" data-help="Zeitraum, in dem normal angespart wird, bevor die NLT-Phase startet." aria-label="Hilfe zur Dauer regulaere Zahlung">!</button>
+                  </span>
+                  <input id="yearsNormal" type="number" min="0" max="50" step="0.5" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 font-semibold text-slate-800 outline-none ring-blue-200 transition focus:ring-4" />
+                </label>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-rose-200 bg-gradient-to-b from-rose-50 to-white p-4">
+              <p class="mb-3 text-xs font-bold uppercase tracking-wider text-rose-600">Phase 2: NLT</p>
+              <div class="space-y-3">
+                <label class="block">
+                  <span class="mb-1 block text-sm font-medium text-rose-800">Kalkulierte NLT-Prämie</span>
+                  <input id="nltPremium" type="number" min="0" max="10000" step="1" class="w-full rounded-xl border border-rose-200 px-3 py-2.5 font-semibold text-slate-800 outline-none ring-rose-200 transition focus:ring-4" />
+                </label>
+                <label class="block">
+                  <span class="mb-1 flex items-center gap-2 text-sm font-medium text-rose-800">
+                    Verweildauer im NLT (Jahre)
+                    <button type="button" class="help-trigger" data-help="Wie lange die Person im Notlagentarif bleibt. Langes Verweilen vergroessert meistens die Deckungsluecke." aria-label="Hilfe zur NLT-Dauer">!</button>
+                  </span>
+                  <input id="yearsNlt" type="number" min="0" max="40" step="0.5" class="w-full rounded-xl border border-rose-200 px-3 py-2.5 font-semibold text-slate-800 outline-none ring-rose-200 transition focus:ring-4" />
+                </label>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-indigo-200 bg-gradient-to-b from-indigo-50 to-white p-4">
+              <p class="mb-3 text-xs font-bold uppercase tracking-wider text-indigo-700">Phase 3: Reaktivierung</p>
+              <div class="space-y-3">
+                <label class="block">
+                  <span class="mb-1 block text-sm font-medium text-indigo-900">Ursprünglicher Monatsbeitrag</span>
+                  <input id="originalPremium" type="number" min="0" max="15000" step="1" class="w-full rounded-xl border border-indigo-200 px-3 py-2.5 font-semibold text-slate-800 outline-none ring-indigo-200 transition focus:ring-4" />
+                </label>
+                <label class="block">
+                  <span class="mb-1 block text-sm font-medium text-indigo-900">Rentenalter (Ziel)</span>
+                  <input id="retirementAge" type="number" min="1" max="100" step="1" class="w-full rounded-xl border border-indigo-200 px-3 py-2.5 font-semibold text-slate-800 outline-none ring-indigo-200 transition focus:ring-4" />
+                </label>
+                <label class="block">
+                  <span class="mb-1 flex items-center gap-2 text-sm font-medium text-indigo-900">
+                    BAP-Steigerung p.a. (%)
+                    <button type="button" class="help-trigger" data-help="Angenommene jaehrliche Beitragserhoehung waehrend der NLT-Phase. Diese wirkt zusaetzlich auf die spaetere Praemie." aria-label="Hilfe zur BAP-Steigerung">!</button>
+                  </span>
+                  <input id="bapPercent" type="number" min="0" max="30" step="0.1" class="w-full rounded-xl border border-indigo-200 px-3 py-2.5 font-semibold text-slate-800 outline-none ring-indigo-200 transition focus:ring-4" />
+                </label>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-emerald-200 bg-gradient-to-b from-emerald-50 to-white p-4">
+              <p class="mb-3 text-xs font-bold uppercase tracking-wider text-emerald-700">Erweiterte Annahmen</p>
+              <label class="block">
+                <span class="mb-1 flex items-center gap-2 text-sm font-medium text-emerald-900">
+                  Verzinsung der AR p.a. (%)
+                  <button type="button" class="help-trigger" data-help="Erwartete Verzinsung der Rueckstellung. Bei 0 Prozent gibt es keinen Zinseszinseffekt." aria-label="Hilfe zur Verzinsung">!</button>
+                </span>
+                <input id="reserveYield" type="number" min="0" max="8" step="0.1" class="w-full rounded-xl border border-emerald-200 px-3 py-2.5 font-semibold text-slate-800 outline-none ring-emerald-200 transition focus:ring-4" />
+              </label>
+            </div>
+          </div>
+
+          <div class="mt-6 grid grid-cols-2 gap-2">
+            <button id="btnRecalc" type="button" class="rounded-xl bg-slate-900 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-700">
+              Neu berechnen
+            </button>
+            <button id="btnReset" type="button" class="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+              Reset
+            </button>
+            <button id="btnExportJson" type="button" class="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100">
+              Export JSON
+            </button>
+            <button id="btnExportCsv" type="button" class="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100">
+              Export CSV
+            </button>
+            <button id="btnExportPdf" type="button" class="col-span-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100">
+              Export Audit PDF
+            </button>
+          </div>
+
+          <label class="mt-4 flex cursor-pointer items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+            <span>
+              <span class="block text-sm font-semibold text-slate-800">Audit-Modus</span>
+              <span class="block text-xs text-slate-600">Zeigt Formeln, Zwischenschritte und Plausibilitätschecks</span>
+            </span>
+            <input id="auditModeToggle" type="checkbox" class="h-5 w-5 rounded border-slate-300 text-slate-900 focus:ring-slate-400" />
+          </label>
+        </section>
+
+        <section class="animate-fade-in-up anim-delay-2 glass rounded-3xl p-5 opacity-0">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-700">Qualitätschecks</h3>
+          <ul class="mt-3 space-y-2 text-sm text-slate-600">
+            <li>Monatsscharfe Simulation mit Zinseszins.</li>
+            <li>Aktiver und passiver Reservenabbau werden getrennt ausgewiesen.</li>
+            <li>Refinanzierung per Annuitätenformel bis Renteneintritt.</li>
+          </ul>
+        </section>
+      </aside>
+
+      <main class="space-y-6 lg:col-span-8">
+        <section class="animate-fade-in-up anim-delay-1 grid grid-cols-1 gap-4 opacity-0 md:grid-cols-4">
+          <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+              Start-Reserve
+              <button type="button" class="help-trigger" data-help="Rueckstellung direkt vor Beginn des Notlagentarifs." aria-label="Hilfe zur Start-Reserve">!</button>
+            </p>
+            <p id="valInitialReserve" class="mt-2 text-2xl font-extrabold text-slate-900" data-value="0">0 €</p>
+            <p id="valInitialAge" class="mt-2 text-xs font-medium text-blue-700">Alter: -</p>
+          </article>
+
+          <article class="rounded-2xl border border-rose-200 bg-gradient-to-b from-rose-50 to-white p-5 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-rose-600 flex items-center gap-2">
+              Monatliche Entnahme
+              <button type="button" class="help-trigger" data-help="Standardannahme: 25 Prozent der NLT-Praemie werden aus der Reserve entnommen (solange Reserve vorhanden ist)." aria-label="Hilfe zur monatlichen Entnahme">!</button>
+            </p>
+            <p id="valMonthlyDepletion" class="mt-2 text-2xl font-extrabold text-rose-700" data-value="0">0 €</p>
+            <p id="valNetPayment" class="mt-2 text-xs font-medium text-rose-700">Zu zahlen: -</p>
+          </article>
+
+          <article class="rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-lg">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-300">Verbleibende Reserve</p>
+            <p id="valRemainingReserve" class="mt-2 text-2xl font-extrabold text-white" data-value="0">0 €</p>
+            <p class="mt-2 text-xs font-medium text-indigo-200">Ende der NLT-Phase</p>
+          </article>
+
+          <article class="rounded-2xl border border-amber-200 bg-gradient-to-b from-amber-50 to-white p-5 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-amber-700 flex items-center gap-2">
+              Deckungsgrad
+              <button type="button" class="help-trigger" data-help="Anteil der vorhandenen Reserve im Vergleich zur benoetigten Soll-Reserve. 100 Prozent bedeutet voll gedeckt." aria-label="Hilfe zum Deckungsgrad">!</button>
+            </p>
+            <p id="valCoverageRatio" class="mt-2 text-2xl font-extrabold text-amber-700" data-value="0">0 %</p>
+            <p id="valReactAge" class="mt-2 text-xs font-medium text-amber-800">Reaktivierung: -</p>
+          </article>
+        </section>
+
+        <section class="animate-fade-in-up anim-delay-2 glass rounded-3xl p-6 opacity-0" id="statusPanel">
+          <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <div>
+              <div id="statusBadge" class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-slate-700">
+                Risiko wird berechnet
+              </div>
+              <h3 class="mt-3 text-xl font-bold text-slate-900 flex items-center gap-2">
+                Deckungsluecke und Nachhaltigkeit
+                <button type="button" class="help-trigger" data-help="Deckungsluecke = Soll-Reserve minus Ist-Reserve am Ende der NLT-Phase. Je hoeher die Luecke, desto groesser der spaetere Finanzierungsdruck." aria-label="Hilfe zur Deckungsluecke">!</button>
+              </h3>
+              <p class="mt-2 text-sm leading-relaxed text-slate-600">
+                Aktiv verbraucht: <span id="textTotalDepleted" class="font-bold text-slate-900" data-value="0">0 €</span>.
+                Zielreserve bei Normalverlauf: <span id="valTargetReserve" class="font-bold text-slate-900" data-value="0">0 €</span>.
+                Fehlendes Kapital: <span id="valGap" class="font-bold text-red-600" data-value="0">0 €</span>.
+              </p>
+            </div>
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 text-sm">
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Monate bis Rente ab Reaktivierung</p>
+              <p id="valRemainingMonths" class="mt-1 text-2xl font-extrabold text-slate-900" data-value="0">0</p>
+              <p class="text-xs text-slate-500">(Alter <span id="textRetirementAge">-</span> Jahre)</p>
+            </div>
+          </div>
+
+          <ul id="warningList" class="mt-4 space-y-2 text-sm"></ul>
+        </section>
+
+        <section class="animate-fade-in-up anim-delay-2 rounded-3xl border border-indigo-400/20 bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950 p-6 text-white opacity-0 shadow-2xl">
+          <h3 class="text-xl font-bold">Beitragsschock bei Reaktivierung</h3>
+          <p class="mt-2 text-sm leading-relaxed text-slate-300">
+            Die neue Prämie setzt sich aus der durch BAP angepassten Prämie und dem monatlichen Refinanzierungsaufschlag zusammen.
+          </p>
+
+          <div class="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-300">Alte Prämie</p>
+              <p id="valOldPremium" class="mt-2 text-3xl font-extrabold" data-value="0">0 €</p>
+            </div>
+            <div class="rounded-2xl border border-blue-300/40 bg-blue-500/10 p-4">
+              <p class="text-xs font-semibold uppercase tracking-wider text-blue-100">Neue Prämie</p>
+              <p id="valNewPremium" class="mt-2 text-4xl font-extrabold" data-value="0">0 €</p>
+              <p id="valPremiumIncrease" class="mt-2 inline-block rounded-lg bg-red-500/20 px-2 py-1 text-sm font-bold text-red-200" data-value="0">+ 0 € Erhöhung</p>
+            </div>
+            <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <div class="flex items-center justify-between border-b border-white/10 pb-2">
+                <span class="text-sm text-slate-300">BAP-Effekt</span>
+                <span id="valBapEffect" class="font-bold text-slate-100" data-value="0">+ 0 €</span>
+              </div>
+              <div class="mt-2 flex items-center justify-between">
+                <span class="text-sm text-slate-300">Lücken-Refinanzierung</span>
+                <span id="valSurcharge" class="font-bold text-red-300" data-value="0">+ 0 €</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="animate-fade-in-up anim-delay-3 glass rounded-3xl p-6 opacity-0">
+          <h3 class="text-xl font-bold text-slate-900">Verlauf der Alterungsrückstellung (Ist vs. Soll)</h3>
+          <p class="mt-1 text-sm text-slate-600">Monatssimulation, visualisiert in Jahrespunkten.</p>
+          <div class="mt-4 h-96 w-full">
+            <canvas id="reserveChart"></canvas>
+          </div>
+        </section>
+
+        <section class="animate-fade-in-up anim-delay-3 glass rounded-3xl p-6 opacity-0">
+          <h3 class="text-xl font-bold text-slate-900">Prämienzusammensetzung nach Reaktivierung</h3>
+          <div class="mt-4 h-80 w-full">
+            <canvas id="premiumChart"></canvas>
+          </div>
+        </section>
+
+        <section id="auditPanel" class="glass hidden rounded-3xl p-6">
+          <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+              <h3 class="text-xl font-bold text-slate-900">Audit-Protokoll</h3>
+              <p class="text-sm text-slate-600">Formeln mit eingesetzten Werten und Konsistenzchecks.</p>
+            </div>
+            <span class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-slate-700">
+              transparenter Rechenweg
+            </span>
+          </div>
+
+          <div class="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
+            <article class="rounded-2xl border border-slate-200 bg-white p-4">
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Gap-Formel</p>
+              <p id="auditFormulaGap" class="mt-2 text-sm leading-relaxed text-slate-700"></p>
+            </article>
+            <article class="rounded-2xl border border-slate-200 bg-white p-4">
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Refinanzierung (Annuität)</p>
+              <p id="auditFormulaAnnuity" class="mt-2 text-sm leading-relaxed text-slate-700"></p>
+            </article>
+            <article class="rounded-2xl border border-slate-200 bg-white p-4 lg:col-span-2">
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Prämienformel</p>
+              <p id="auditFormulaPremium" class="mt-2 text-sm leading-relaxed text-slate-700"></p>
+            </article>
+          </div>
+
+          <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Gap-Zerlegung</p>
+            <div class="mt-2 grid grid-cols-1 gap-2 text-sm md:grid-cols-3">
+              <div class="rounded-xl border border-blue-100 bg-blue-50 p-3">
+                <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">Fehlende Sparbeiträge + Zins</p>
+                <p id="auditComponentMissing" class="mt-1 font-bold text-blue-900"></p>
+              </div>
+              <div class="rounded-xl border border-rose-100 bg-rose-50 p-3">
+                <p class="text-xs font-semibold uppercase tracking-wider text-rose-700">Entnahmen + Zinsverlust</p>
+                <p id="auditComponentDepletion" class="mt-1 font-bold text-rose-900"></p>
+              </div>
+              <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-700">Konsistenzcheck</p>
+                <p id="auditComponentCheck" class="mt-1 font-bold text-slate-900"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">NLT-Monatsprotokoll (Auszug)</p>
+            <div class="mt-2 overflow-x-auto">
+              <table class="min-w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th class="px-2 py-2">Monat</th>
+                    <th class="px-2 py-2">Reserve vor Entnahme</th>
+                    <th class="px-2 py-2">Entnahme</th>
+                    <th class="px-2 py-2">Versichertenanteil</th>
+                    <th class="px-2 py-2">Reserve nach Entnahme</th>
+                  </tr>
+                </thead>
+                <tbody id="auditTraceRows" class="divide-y divide-slate-200"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="animate-fade-in-up anim-delay-3 glass overflow-x-auto rounded-3xl p-6 opacity-0">
+          <h3 class="text-xl font-bold text-slate-900">Ergebnisdetails</h3>
+          <table class="mt-4 min-w-full text-left text-sm">
+            <tbody id="detailRows" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </section>
+
+      </main>
     </div>
+  </div>
 
-    <script>
-        let chartInstance = null;
+  <div id="helpTooltip" class="hidden" role="tooltip" aria-live="polite"></div>
 
-        // Währungsformatierung (Deutsch)
-        function formatCurrency(value) {
-            return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(value);
+  <script>
+    const STORAGE_KEY = "nlt-simulator-v2";
+    const UI_STORAGE_KEY = "nlt-simulator-ui-v1";
+
+    const DEFAULTS = {
+      entryAge: 30,
+      savingsPortion: 150,
+      yearsNormal: 5,
+      nltPremium: 120,
+      yearsNlt: 5,
+      originalPremium: 600,
+      retirementAge: 65,
+      bapPercent: 15,
+      reserveYield: 1.5
+    };
+
+    const PRESETS = {
+      baseline: { ...DEFAULTS },
+      short: {
+        entryAge: 34,
+        savingsPortion: 160,
+        yearsNormal: 6,
+        nltPremium: 120,
+        yearsNlt: 2,
+        originalPremium: 640,
+        retirementAge: 67,
+        bapPercent: 10,
+        reserveYield: 1.5
+      },
+      stress: {
+        entryAge: 29,
+        savingsPortion: 120,
+        yearsNormal: 4,
+        nltPremium: 180,
+        yearsNlt: 7,
+        originalPremium: 580,
+        retirementAge: 65,
+        bapPercent: 18,
+        reserveYield: 0.8
+      },
+      late_return: {
+        entryAge: 38,
+        savingsPortion: 170,
+        yearsNormal: 6,
+        nltPremium: 140,
+        yearsNlt: 8,
+        originalPremium: 710,
+        retirementAge: 67,
+        bapPercent: 14,
+        reserveYield: 1.3
+      }
+    };
+
+    const FIELD_CONFIG = {
+      entryAge: { min: 0, max: 95 },
+      savingsPortion: { min: 0, max: 10000 },
+      yearsNormal: { min: 0, max: 50 },
+      nltPremium: { min: 0, max: 10000 },
+      yearsNlt: { min: 0, max: 40 },
+      originalPremium: { min: 0, max: 15000 },
+      retirementAge: { min: 1, max: 100 },
+      bapPercent: { min: 0, max: 30 },
+      reserveYield: { min: 0, max: 8 }
+    };
+
+    const INPUT_IDS = Object.keys(DEFAULTS);
+
+    const fmtCurrency = new Intl.NumberFormat("de-DE", {
+      style: "currency",
+      currency: "EUR",
+      maximumFractionDigits: 0
+    });
+
+    const fmtInt = new Intl.NumberFormat("de-DE", {
+      maximumFractionDigits: 0
+    });
+
+    let reserveChart = null;
+    let premiumChart = null;
+    let latestResult = null;
+    let auditModeEnabled = false;
+    let activeHelpTrigger = null;
+
+    function byId(id) {
+      return document.getElementById(id);
+    }
+
+    function formatCurrency(value) {
+      return fmtCurrency.format(Number.isFinite(value) ? value : 0);
+    }
+
+    function formatSignedCurrency(value) {
+      const sign = value >= 0 ? "+ " : "- ";
+      return sign + formatCurrency(Math.abs(value));
+    }
+
+    function formatPercent(value) {
+      const safe = Number.isFinite(value) ? value : 0;
+      return safe.toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " %";
+    }
+
+    function parseField(id) {
+      const raw = byId(id).value.replace(",", ".");
+      const parsed = Number.parseFloat(raw);
+      return Number.isFinite(parsed) ? parsed : Number.NaN;
+    }
+
+    function collectInputs() {
+      const values = {};
+      for (const id of INPUT_IDS) {
+        values[id] = parseField(id);
+      }
+      return values;
+    }
+
+    function setInputValues(values) {
+      for (const id of INPUT_IDS) {
+        if (values[id] === undefined || values[id] === null) continue;
+        byId(id).value = values[id];
+      }
+    }
+
+    function clearInputErrors() {
+      for (const id of INPUT_IDS) {
+        byId(id).classList.remove("input-invalid");
+      }
+    }
+
+    function markInputError(id) {
+      byId(id).classList.add("input-invalid");
+    }
+
+    function sanitizeInputs(rawValues) {
+      const values = { ...rawValues };
+      const warnings = [];
+
+      clearInputErrors();
+
+      for (const [key, config] of Object.entries(FIELD_CONFIG)) {
+        if (!Number.isFinite(values[key])) {
+          values[key] = DEFAULTS[key];
+          warnings.push(`Ungültiger Wert bei ${key}, Standardwert wurde gesetzt.`);
+          markInputError(key);
+          continue;
         }
 
-        // Weiche Animation der Zahlen
-        function animateValue(obj, start, end, duration, isCurrency = true, prefix = '') {
-            let startTimestamp = null;
-            const step = (timestamp) => {
-                if (!startTimestamp) startTimestamp = timestamp;
-                const progress = Math.min((timestamp - startTimestamp) / duration, 1);
-                // EaseOutQuart für weiches Abbremsen
-                const easeOut = 1 - Math.pow(1 - progress, 4);
-                const current = start + (end - start) * easeOut;
-                
-                let formattedValue = isCurrency ? formatCurrency(current) : Math.round(current);
-                obj.innerHTML = prefix + formattedValue;
-                
-                if (progress < 1) {
-                    window.requestAnimationFrame(step);
-                }
-            };
-            window.requestAnimationFrame(step);
+        if (values[key] < config.min) {
+          values[key] = config.min;
+          warnings.push(`${key} wurde auf Minimum ${config.min} begrenzt.`);
+          markInputError(key);
         }
 
-        // Aktualisiert DOM-Elemente mit Animation (falls Wert geändert)
-        function updateDOM(elementId, newValue, isCurrency = true, prefix = '', suffix = '') {
-            const el = document.getElementById(elementId);
-            if (!el) return;
-            
-            const oldValue = parseFloat(el.getAttribute('data-value')) || 0;
-            
-            if (oldValue !== newValue) {
-                animateValue(el, oldValue, newValue, 600, isCurrency, prefix);
-                el.setAttribute('data-value', newValue);
-            }
+        if (values[key] > config.max) {
+          values[key] = config.max;
+          warnings.push(`${key} wurde auf Maximum ${config.max} begrenzt.`);
+          markInputError(key);
+        }
+      }
+
+      if (values.retirementAge <= values.entryAge) {
+        values.retirementAge = Math.min(100, values.entryAge + 1);
+        warnings.push("Rentenalter lag nicht über Eintrittsalter und wurde angepasst.");
+        markInputError("retirementAge");
+      }
+
+      return { values, warnings };
+    }
+
+    function annuityPayment(principal, monthlyRate, months) {
+      if (principal <= 0) return 0;
+      if (monthlyRate <= 0) return principal / months;
+      const factor = Math.pow(1 + monthlyRate, -months);
+      return (principal * monthlyRate) / (1 - factor);
+    }
+
+    function simulate(values) {
+      const monthsNormal = Math.max(0, Math.round(values.yearsNormal * 12));
+      const monthsNlt = Math.max(0, Math.round(values.yearsNlt * 12));
+      const monthlyYield = values.reserveYield / 100 / 12;
+      const monthlyDepletion = values.nltPremium * 0.25;
+
+      let reserveActual = 0;
+      let reserveTarget = 0;
+      let activeDepletionTotal = 0;
+      let insuredPaymentTotal = 0;
+      let nltReserveExhaustionMonth = null;
+      let reserveIfOnlyMissingSavings = 0;
+      const nltTrace = [];
+
+      const totalMonthsForChart = monthsNormal + monthsNlt;
+      const labels = [];
+      const dataActual = [];
+      const dataTarget = [];
+      let lastPointMonth = -1;
+
+      function pushPoint(monthIndex) {
+        if (monthIndex === lastPointMonth) return;
+        if (monthIndex !== 0 && monthIndex !== totalMonthsForChart && monthIndex % 12 !== 0) return;
+
+        const age = values.entryAge + monthIndex / 12;
+        const ageLabel = Number.isInteger(age) ? `${age} J.` : `${age.toFixed(1).replace(".", ",")} J.`;
+
+        labels.push(ageLabel);
+        dataActual.push(reserveActual);
+        dataTarget.push(reserveTarget);
+        lastPointMonth = monthIndex;
+      }
+
+      pushPoint(0);
+
+      for (let m = 1; m <= monthsNormal; m++) {
+        reserveActual = reserveActual * (1 + monthlyYield) + values.savingsPortion;
+        reserveTarget = reserveTarget * (1 + monthlyYield) + values.savingsPortion;
+        pushPoint(m);
+      }
+
+      const initialReserve = reserveActual;
+      reserveIfOnlyMissingSavings = initialReserve;
+
+      for (let m = 1; m <= monthsNlt; m++) {
+        reserveIfOnlyMissingSavings *= 1 + monthlyYield;
+        const withInterest = reserveActual * (1 + monthlyYield);
+        const consumed = Math.min(monthlyDepletion, withInterest);
+        reserveActual = withInterest - consumed;
+        const insuredPayment = values.nltPremium - consumed;
+
+        if (reserveActual < 0.005) reserveActual = 0;
+        if (reserveActual === 0 && nltReserveExhaustionMonth === null) {
+          nltReserveExhaustionMonth = m;
         }
 
-        function calculate() {
-            // Werte auslesen
-            const entryAge = parseFloat(document.getElementById('entryAge').value) || 0;
-            const savingsPortion = parseFloat(document.getElementById('savingsPortion').value) || 0;
-            const yearsNormal = parseFloat(document.getElementById('yearsNormal').value) || 0;
-            const nltPremium = parseFloat(document.getElementById('nltPremium').value) || 0;
-            const yearsNlt = parseFloat(document.getElementById('yearsNlt').value) || 0;
-            
-            const originalPremium = parseFloat(document.getElementById('originalPremium').value) || 0;
-            const retirementAge = parseFloat(document.getElementById('retirementAge').value) || 0;
-            const bapPercent = parseFloat(document.getElementById('bapPercent').value) || 0;
-
-            // Phase 1: Aufbau
-            const nltEntryAge = entryAge + yearsNormal;
-            const initialReserve = yearsNormal * 12 * savingsPortion;
-
-            // Phase 2: NLT Mechanik (25%-Regel)
-            const monthlyDepletion = nltPremium * 0.25;
-            const netNltPayment = nltPremium - monthlyDepletion;
-            
-            let totalDepletion = yearsNlt * 12 * monthlyDepletion;
-            if (totalDepletion > initialReserve) totalDepletion = initialReserve; // Kann nicht unter 0 fallen
-            
-            const remainingReserve = initialReserve - totalDepletion;
-
-            // Phase 3: Deckungslücke
-            const reactAge = nltEntryAge + yearsNlt;
-            const targetReserve = (yearsNormal + yearsNlt) * 12 * savingsPortion;
-            const reserveGap = targetReserve - remainingReserve;
-
-            // Phase 4: Reaktivierung & Beitragsschock
-            let remainingMonths = (retirementAge - reactAge) * 12;
-            if (remainingMonths < 1) remainingMonths = 1;
-
-            const monthlyGapRefinancing = reserveGap / remainingMonths;
-            const bapEffect = originalPremium * (bapPercent / 100);
-            
-            const newPremium = originalPremium + bapEffect + monthlyGapRefinancing;
-            const totalIncrease = newPremium - originalPremium;
-
-            // Animiertes Update der KPI Cards
-            updateDOM('valInitialReserve', initialReserve);
-            document.getElementById('valInitialAge').innerText = `Alter: ${nltEntryAge} Jahre`;
-            
-            updateDOM('valMonthlyDepletion', monthlyDepletion);
-            document.getElementById('valNetPayment').innerText = `Zu zahlender Beitrag: ${formatCurrency(netNltPayment)}`;
-            
-            updateDOM('valRemainingReserve', remainingReserve);
-            
-            updateDOM('textTotalDepleted', totalDepletion);
-            updateDOM('valTargetReserve', targetReserve);
-            updateDOM('valGap', reserveGap);
-
-            // Animiertes Update des Beitragsschocks
-            document.getElementById('textRetirementAge').innerText = retirementAge;
-            updateDOM('valOldPremium', originalPremium);
-            updateDOM('valNewPremium', newPremium);
-            
-            updateDOM('valPremiumIncrease', totalIncrease, true, '+ ', ' Erhöhung');
-            const incEl = document.getElementById('valPremiumIncrease');
-            incEl.innerHTML = '+ ' + formatCurrency(totalIncrease) + ' Erhöhung';
-            
-            updateDOM('valBapEffect', bapEffect, true, '+ ');
-            updateDOM('valSurcharge', monthlyGapRefinancing, true, '+ ');
-
-            // Chart generieren
-            generateChart(entryAge, yearsNormal, yearsNlt, savingsPortion, monthlyDepletion);
-        }
-
-        function generateChart(entryAge, yearsNormal, yearsNlt, savingsPortion, monthlyDepletion) {
-            const labels = [];
-            const dataIst = [];
-            const dataSoll = [];
-
-            let currentIst = 0;
-            let currentSoll = 0;
-            const totalYears = yearsNormal + yearsNlt;
-
-            for (let year = 0; year <= totalYears; year++) {
-                const currentAge = entryAge + year;
-                labels.push(currentAge + " J.");
-
-                if (year <= yearsNormal) {
-                    currentIst = year * 12 * savingsPortion;
-                    currentSoll = currentIst;
-                } else {
-                    const nltYearsPassed = year - yearsNormal;
-                    currentSoll = year * 12 * savingsPortion;
-                    currentIst = (yearsNormal * 12 * savingsPortion) - (nltYearsPassed * 12 * monthlyDepletion);
-                    if (currentIst < 0) currentIst = 0;
-                }
-
-                dataIst.push(currentIst);
-                dataSoll.push(currentSoll);
-            }
-
-            const ctx = document.getElementById('reserveChart').getContext('2d');
-            
-            // Gradient für die "Ist"-Linie
-            let gradientFill = ctx.createLinearGradient(0, 0, 0, 400);
-            gradientFill.addColorStop(0, 'rgba(59, 130, 246, 0.4)'); // blue-500, opacity 40%
-            gradientFill.addColorStop(1, 'rgba(59, 130, 246, 0.0)');
-
-            let gradientLine = ctx.createLinearGradient(0, 0, 800, 0);
-            gradientLine.addColorStop(0, '#3b82f6');
-            gradientLine.addColorStop(1, '#8b5cf6');
-            
-            if (chartInstance) {
-                chartInstance.data.labels = labels;
-                chartInstance.data.datasets[0].data = dataIst;
-                chartInstance.data.datasets[1].data = dataSoll;
-                chartInstance.update();
-                return;
-            }
-
-            chartInstance = new Chart(ctx, {
-                type: 'line',
-                data: {
-                    labels: labels,
-                    datasets: [
-                        {
-                            label: 'Ist-Rückstellung (Tatsächlich)',
-                            data: dataIst,
-                            borderColor: gradientLine,
-                            backgroundColor: gradientFill,
-                            borderWidth: 4,
-                            fill: true,
-                            tension: 0.4, // Weiche Kurven
-                            pointBackgroundColor: '#fff',
-                            pointBorderColor: '#3b82f6',
-                            pointBorderWidth: 2,
-                            pointRadius: 4,
-                            pointHoverRadius: 6,
-                        },
-                        {
-                            label: 'Soll-Rückstellung (Normalverlauf)',
-                            data: dataSoll,
-                            borderColor: '#94a3b8', // slate-400
-                            borderWidth: 2,
-                            borderDash: [6, 6],
-                            fill: false,
-                            tension: 0.4,
-                            pointRadius: 0,
-                            pointHoverRadius: 4,
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    animation: {
-                        duration: 800,
-                        easing: 'easeOutQuart'
-                    },
-                    interaction: {
-                        intersect: false,
-                        mode: 'index',
-                    },
-                    plugins: {
-                        legend: {
-                            position: 'top',
-                            labels: {
-                                usePointStyle: true,
-                                padding: 20,
-                                font: { family: "'Inter', sans-serif", size: 13 }
-                            }
-                        },
-                        tooltip: {
-                            backgroundColor: 'rgba(15, 23, 42, 0.9)', // slate-900
-                            titleFont: { family: "'Inter', sans-serif", size: 14 },
-                            bodyFont: { family: "'Inter', sans-serif", size: 14 },
-                            padding: 12,
-                            cornerRadius: 8,
-                            callbacks: {
-                                label: function(context) {
-                                    let label = context.dataset.label || '';
-                                    if (label) { label += ': '; }
-                                    if (context.parsed.y !== null) {
-                                        label += new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(context.parsed.y);
-                                    }
-                                    return label;
-                                }
-                            }
-                        }
-                    },
-                    scales: {
-                        x: {
-                            grid: { display: false },
-                            ticks: { font: { family: "'Inter', sans-serif" } }
-                        },
-                        y: {
-                            beginAtZero: true,
-                            grid: {
-                                color: '#f1f5f9', // slate-100
-                                drawBorder: false,
-                            },
-                            ticks: {
-                                font: { family: "'Inter', sans-serif" },
-                                callback: function(value) {
-                                    return value.toLocaleString('de-DE') + ' €';
-                                }
-                            }
-                        }
-                    }
-                }
-            });
-        }
-
-        // Event-Listener für sofortige Neuberechnung bei Eingabe
-        const inputs = document.querySelectorAll('input');
-        inputs.forEach(input => {
-            input.addEventListener('input', calculate);
+        activeDepletionTotal += consumed;
+        insuredPaymentTotal += insuredPayment;
+        reserveTarget = reserveTarget * (1 + monthlyYield) + values.savingsPortion;
+        nltTrace.push({
+          month: m,
+          reserveBeforeWithdrawal: withInterest,
+          consumed,
+          insuredPayment,
+          reserveAfterWithdrawal: reserveActual
         });
 
-        // Erstberechnung nach dem Laden (startet die Animationen ab 0)
-        window.onload = () => {
-            setTimeout(calculate, 200); // Kurze Verzögerung für den Kaskadeneffekt
-        };
+        pushPoint(monthsNormal + m);
+      }
 
-    </script>
+      const averageNetNltPayment = monthsNlt > 0 ? insuredPaymentTotal / monthsNlt : 0;
+      const displayedMonthlyDepletion = monthsNlt > 0 ? monthlyDepletion : 0;
+
+      const remainingReserve = reserveActual;
+      const targetReserve = reserveTarget;
+      const reserveGap = Math.max(0, targetReserve - remainingReserve);
+      const gapFromMissingSavings = Math.max(0, targetReserve - reserveIfOnlyMissingSavings);
+      const gapFromDepletion = Math.max(0, reserveIfOnlyMissingSavings - remainingReserve);
+      const reconstructedGap = gapFromMissingSavings + gapFromDepletion;
+      const gapReconciliationDelta = reserveGap - reconstructedGap;
+
+      const nltEntryAge = values.entryAge + monthsNormal / 12;
+      const reactAge = nltEntryAge + monthsNlt / 12;
+      const remainingMonthsRaw = (values.retirementAge - reactAge) * 12;
+      const remainingMonths = Math.max(1, Math.round(remainingMonthsRaw));
+
+      const monthlyGapRefinancing = annuityPayment(reserveGap, monthlyYield, remainingMonths);
+      const oldPremium = values.originalPremium;
+      const effectiveNltYears = monthsNlt / 12;
+      const premiumAfterBap = oldPremium * Math.pow(1 + values.bapPercent / 100, effectiveNltYears);
+      const bapEffect = premiumAfterBap - oldPremium;
+
+      const newPremium = premiumAfterBap + monthlyGapRefinancing;
+      const totalIncrease = newPremium - oldPremium;
+      const coverageRatio = targetReserve > 0 ? (remainingReserve / targetReserve) * 100 : 100;
+
+      const warnings = [];
+
+      if (remainingMonthsRaw <= 0) {
+        warnings.push("Reaktivierung liegt nach oder auf Rentenalter. Refinanzierung wurde auf 1 Monat komprimiert.");
+      }
+
+      if (nltReserveExhaustionMonth !== null) {
+        const yearsUntilExhaustion = (nltReserveExhaustionMonth / 12).toFixed(1).replace(".", ",");
+        warnings.push(`Die Rückstellung fällt bereits nach ca. ${yearsUntilExhaustion} Jahren im NLT auf 0.`);
+      }
+
+      if (coverageRatio < 60) {
+        warnings.push("Deckungsgrad unter 60%: hohes aktuarielles Stabilitätsrisiko.");
+      } else if (coverageRatio < 80) {
+        warnings.push("Deckungsgrad zwischen 60% und 80%: mittleres Stabilitätsrisiko.");
+      }
+
+      if (Math.abs(gapReconciliationDelta) > 1) {
+        warnings.push("Audit-Check: geringe Rundungsabweichung in der Gap-Zerlegung erkannt.");
+      }
+
+      return {
+        inputs: values,
+        monthsNormal,
+        monthsNlt,
+        monthlyYield,
+        labels,
+        dataActual,
+        dataTarget,
+        initialReserve,
+        reserveIfOnlyMissingSavings,
+        effectiveNltYears,
+        nltEntryAge,
+        reactAge,
+        monthlyDepletion,
+        displayedMonthlyDepletion,
+        averageNetNltPayment,
+        nltReserveExhaustionMonth,
+        activeDepletionTotal,
+        nltTrace,
+        remainingReserve,
+        targetReserve,
+        reserveGap,
+        gapFromMissingSavings,
+        gapFromDepletion,
+        reconstructedGap,
+        gapReconciliationDelta,
+        coverageRatio,
+        oldPremium,
+        newPremium,
+        premiumAfterBap,
+        totalIncrease,
+        bapEffect,
+        monthlyGapRefinancing,
+        remainingMonths,
+        warnings
+      };
+    }
+
+    function setMetricText(id, text) {
+      const element = byId(id);
+      if (!element) return;
+      element.textContent = text;
+    }
+
+    function setCurrencyMetric(id, value, options = {}) {
+      const element = byId(id);
+      if (!element) return;
+
+      if (options.signed) {
+        element.textContent = formatSignedCurrency(value);
+      } else {
+        element.textContent = formatCurrency(value);
+      }
+
+      element.dataset.value = String(value);
+    }
+
+    function setNumericMetric(id, value, suffix = "") {
+      const element = byId(id);
+      if (!element) return;
+      element.textContent = `${fmtInt.format(value)}${suffix}`;
+      element.dataset.value = String(value);
+    }
+
+    function updateRiskBadge(coverageRatio) {
+      const badge = byId("statusBadge");
+      badge.className = "inline-flex rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider";
+
+      if (coverageRatio < 60) {
+        badge.classList.add("bg-red-100", "text-red-700");
+        badge.textContent = "Hohes Risiko";
+      } else if (coverageRatio < 80) {
+        badge.classList.add("bg-amber-100", "text-amber-700");
+        badge.textContent = "Mittleres Risiko";
+      } else {
+        badge.classList.add("bg-emerald-100", "text-emerald-700");
+        badge.textContent = "Niedriges Risiko";
+      }
+    }
+
+    function updateWarnings(validationWarnings, simulationWarnings) {
+      const list = byId("warningList");
+      list.innerHTML = "";
+
+      const allWarnings = [...validationWarnings, ...simulationWarnings];
+      if (!allWarnings.length) {
+        const li = document.createElement("li");
+        li.className = "rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-700";
+        li.textContent = "Keine kritischen Inkonsistenzen erkannt.";
+        list.appendChild(li);
+        return;
+      }
+
+      allWarnings.forEach((warning) => {
+        const li = document.createElement("li");
+        li.className = "rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800";
+        li.textContent = warning;
+        list.appendChild(li);
+      });
+    }
+
+    function hideHelpTooltip() {
+      const tooltip = byId("helpTooltip");
+      if (!tooltip) return;
+      tooltip.classList.remove("is-visible", "below");
+      tooltip.classList.add("hidden");
+      activeHelpTrigger = null;
+    }
+
+    function positionHelpTooltip(trigger) {
+      const tooltip = byId("helpTooltip");
+      if (!tooltip || tooltip.classList.contains("hidden")) return;
+
+      const rect = trigger.getBoundingClientRect();
+      tooltip.style.left = `${rect.left + rect.width / 2}px`;
+      tooltip.style.top = `${rect.top}px`;
+      tooltip.classList.remove("below");
+
+      const bubble = tooltip.getBoundingClientRect();
+      if (bubble.top < 8) {
+        tooltip.style.top = `${rect.bottom}px`;
+        tooltip.classList.add("below");
+      }
+
+      const adjusted = tooltip.getBoundingClientRect();
+      if (adjusted.left < 8) {
+        tooltip.style.left = `${rect.left + rect.width / 2 + (8 - adjusted.left)}px`;
+      } else if (adjusted.right > window.innerWidth - 8) {
+        tooltip.style.left = `${rect.left + rect.width / 2 - (adjusted.right - (window.innerWidth - 8))}px`;
+      }
+    }
+
+    function showHelpTooltip(trigger) {
+      const tooltip = byId("helpTooltip");
+      if (!tooltip) return;
+
+      const text = trigger.dataset.help || "";
+      if (!text) return;
+
+      activeHelpTrigger = trigger;
+      tooltip.textContent = text;
+      tooltip.classList.remove("hidden");
+      positionHelpTooltip(trigger);
+      tooltip.classList.add("is-visible");
+    }
+
+    function initHelpTooltips() {
+      const triggers = document.querySelectorAll(".help-trigger");
+      triggers.forEach((trigger) => {
+        trigger.addEventListener("mouseenter", () => showHelpTooltip(trigger));
+        trigger.addEventListener("focus", () => showHelpTooltip(trigger));
+        trigger.addEventListener("mouseleave", () => {
+          if (activeHelpTrigger === trigger) hideHelpTooltip();
+        });
+        trigger.addEventListener("blur", () => {
+          if (activeHelpTrigger === trigger) hideHelpTooltip();
+        });
+        trigger.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (activeHelpTrigger === trigger && !byId("helpTooltip").classList.contains("hidden")) {
+            hideHelpTooltip();
+          } else {
+            showHelpTooltip(trigger);
+          }
+        });
+      });
+
+      document.addEventListener("click", (event) => {
+        if (!event.target.closest(".help-trigger")) hideHelpTooltip();
+      });
+
+      window.addEventListener("resize", () => {
+        if (activeHelpTrigger) positionHelpTooltip(activeHelpTrigger);
+      });
+      window.addEventListener("scroll", () => hideHelpTooltip(), true);
+    }
+
+    function updateDetailTable(result) {
+      const rows = [
+        ["Eintrittsalter", `${result.inputs.entryAge} Jahre`],
+        ["Alter bei NLT-Eintritt", `${result.nltEntryAge.toFixed(1).replace(".", ",")} Jahre`],
+        ["Alter bei Reaktivierung", `${result.reactAge.toFixed(1).replace(".", ",")} Jahre`],
+        ["Effektive NLT-Dauer (simuliert)", `${result.effectiveNltYears.toFixed(2).replace(".", ",")} Jahre`],
+        ["Rentenalter", `${result.inputs.retirementAge} Jahre`],
+        ["Monate bis Rente (ab Reaktivierung)", fmtInt.format(result.remainingMonths)],
+        ["AR-Verzinsung p.a.", formatPercent(result.inputs.reserveYield)],
+        ["Aktiver Verbrauch in NLT", formatCurrency(result.activeDepletionTotal)],
+        ["Durchschnittlich gezahlter NLT-Beitrag", formatCurrency(result.averageNetNltPayment)],
+        ["Soll-Rückstellung", formatCurrency(result.targetReserve)],
+        ["Ist-Rückstellung", formatCurrency(result.remainingReserve)],
+        ["Deckungslücke", formatCurrency(result.reserveGap)],
+        ["BAP-adjustierte Prämie", formatCurrency(result.premiumAfterBap)],
+        ["Monatlicher Refinanzierungsanteil", formatCurrency(result.monthlyGapRefinancing)]
+      ];
+
+      byId("detailRows").innerHTML = rows
+        .map(
+          ([label, value]) =>
+            `<tr><td class="py-2 pr-4 font-medium text-slate-600">${label}</td><td class="py-2 font-semibold text-slate-900">${value}</td></tr>`
+        )
+        .join("");
+    }
+
+    function formatDecimal(value, digits = 2) {
+      return Number(value).toLocaleString("de-DE", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+      });
+    }
+
+    function sampledTrace(trace, head = 5, tail = 5) {
+      if (!Array.isArray(trace) || trace.length <= head + tail) return trace || [];
+      return [...trace.slice(0, head), { ellipsis: true }, ...trace.slice(trace.length - tail)];
+    }
+
+    function updateAuditVisibility() {
+      const panel = byId("auditPanel");
+      panel.classList.toggle("hidden", !auditModeEnabled);
+    }
+
+    function updateAuditPanel(result) {
+      updateAuditVisibility();
+      if (!auditModeEnabled || !result) return;
+
+      const monthlyRate = result.monthlyYield;
+      const months = result.remainingMonths;
+
+      setMetricText(
+        "auditFormulaGap",
+        `Gap = Soll - Ist = ${formatCurrency(result.targetReserve)} - ${formatCurrency(result.remainingReserve)} = ${formatCurrency(result.reserveGap)}`
+      );
+
+      if (monthlyRate <= 0) {
+        const linearSurcharge = months > 0 ? result.reserveGap / months : result.reserveGap;
+        setMetricText(
+          "auditFormulaAnnuity",
+          `Bei i = 0 gilt linear: Rate = Gap / n = ${formatCurrency(result.reserveGap)} / ${fmtInt.format(months)} = ${formatCurrency(linearSurcharge)}`
+        );
+      } else {
+        const denominator = 1 - Math.pow(1 + monthlyRate, -months);
+        setMetricText(
+          "auditFormulaAnnuity",
+          `Rate = Gap * i / (1 - (1 + i)^(-n)) = ${formatCurrency(result.reserveGap)} * ${formatDecimal(monthlyRate, 6)} / ${formatDecimal(denominator, 6)} = ${formatCurrency(result.monthlyGapRefinancing)}`
+        );
+      }
+
+      setMetricText(
+        "auditFormulaPremium",
+        `Neue Prämie = Altprämie * (1 + BAP)^t + Rate = ${formatCurrency(result.oldPremium)} * (1 + ${formatDecimal(result.inputs.bapPercent / 100, 4)})^${formatDecimal(result.effectiveNltYears, 2)} + ${formatCurrency(result.monthlyGapRefinancing)} = ${formatCurrency(result.newPremium)}`
+      );
+
+      setMetricText("auditComponentMissing", formatCurrency(result.gapFromMissingSavings));
+      setMetricText("auditComponentDepletion", formatCurrency(result.gapFromDepletion));
+
+      const delta = result.gapReconciliationDelta;
+      const deltaLabel = `${formatCurrency(result.reconstructedGap)} vs. ${formatCurrency(result.reserveGap)} (Delta ${formatSignedCurrency(delta)})`;
+      setMetricText("auditComponentCheck", deltaLabel);
+
+      const rows = sampledTrace(result.nltTrace);
+      if (!rows.length) {
+        byId("auditTraceRows").innerHTML =
+          '<tr><td class="px-2 py-2 text-slate-500" colspan="5">Keine NLT-Phase vorhanden.</td></tr>';
+        return;
+      }
+
+      byId("auditTraceRows").innerHTML = rows
+        .map((row) => {
+          if (row.ellipsis) {
+            return '<tr><td class="px-2 py-2 text-center text-slate-400" colspan="5">...</td></tr>';
+          }
+
+          return `
+            <tr>
+              <td class="px-2 py-2 font-semibold text-slate-700">${fmtInt.format(row.month)}</td>
+              <td class="px-2 py-2 text-slate-700">${formatCurrency(row.reserveBeforeWithdrawal)}</td>
+              <td class="px-2 py-2 text-rose-700">${formatCurrency(row.consumed)}</td>
+              <td class="px-2 py-2 text-slate-700">${formatCurrency(row.insuredPayment)}</td>
+              <td class="px-2 py-2 text-slate-700">${formatCurrency(row.reserveAfterWithdrawal)}</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function updateReserveChart(result) {
+      const ctx = byId("reserveChart").getContext("2d");
+      const gradient = ctx.createLinearGradient(0, 0, 0, 380);
+      gradient.addColorStop(0, "rgba(29, 78, 216, 0.35)");
+      gradient.addColorStop(1, "rgba(29, 78, 216, 0)");
+
+      if (reserveChart) {
+        reserveChart.data.labels = result.labels;
+        reserveChart.data.datasets[0].data = result.dataActual;
+        reserveChart.data.datasets[1].data = result.dataTarget;
+        reserveChart.update();
+        return;
+      }
+
+      reserveChart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: result.labels,
+          datasets: [
+            {
+              label: "Ist-Rückstellung",
+              data: result.dataActual,
+              borderColor: "#1d4ed8",
+              backgroundColor: gradient,
+              fill: true,
+              borderWidth: 3,
+              tension: 0.32,
+              pointRadius: 3,
+              pointHoverRadius: 5
+            },
+            {
+              label: "Soll-Rückstellung",
+              data: result.dataTarget,
+              borderColor: "#64748b",
+              borderDash: [6, 6],
+              fill: false,
+              tension: 0.22,
+              pointRadius: 0,
+              borderWidth: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            intersect: false,
+            mode: "index"
+          },
+          plugins: {
+            legend: {
+              // Disable default dataset hide/show on legend click.
+              // Users interpreted this as a chart glitch.
+              onClick: () => {},
+              labels: {
+                usePointStyle: true,
+                font: {
+                  family: "'Plus Jakarta Sans', sans-serif"
+                }
+              }
+            },
+            tooltip: {
+              backgroundColor: "rgba(15, 23, 42, 0.95)",
+              callbacks: {
+                label(context) {
+                  return `${context.dataset.label}: ${formatCurrency(context.parsed.y)}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: {
+                font: { family: "'Plus Jakarta Sans', sans-serif" }
+              }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: "#e2e8f0" },
+              ticks: {
+                font: { family: "'Plus Jakarta Sans', sans-serif" },
+                callback(value) {
+                  return `${Number(value).toLocaleString("de-DE")} €`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function updatePremiumChart(result) {
+      const ctx = byId("premiumChart").getContext("2d");
+      const data = [
+        result.oldPremium,
+        result.bapEffect,
+        result.monthlyGapRefinancing,
+        result.newPremium
+      ];
+
+      if (premiumChart) {
+        premiumChart.data.datasets[0].data = data;
+        premiumChart.update();
+        return;
+      }
+
+      premiumChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: ["Altprämie", "BAP-Effekt", "Refinanzierung", "Neue Prämie"],
+          datasets: [
+            {
+              label: "Monatsbeitrag",
+              data,
+              borderRadius: 10,
+              backgroundColor: ["#334155", "#2563eb", "#dc2626", "#0f172a"]
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label(context) {
+                  return ` ${formatCurrency(context.parsed.y)}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: {
+                font: { family: "'Plus Jakarta Sans', sans-serif" }
+              },
+              grid: { display: false }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: {
+                callback(value) {
+                  return `${Number(value).toLocaleString("de-DE")} €`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function updateUi(result, validationWarnings = []) {
+      setCurrencyMetric("valInitialReserve", result.initialReserve);
+      setMetricText("valInitialAge", `Alter: ${result.nltEntryAge.toFixed(1).replace(".", ",")} Jahre`);
+
+      setCurrencyMetric("valMonthlyDepletion", result.displayedMonthlyDepletion);
+      if (result.monthsNlt === 0) {
+        setMetricText("valNetPayment", "Keine NLT-Phase");
+      } else if (result.nltReserveExhaustionMonth !== null && result.nltReserveExhaustionMonth < result.monthsNlt) {
+        const fullFromMonth = result.nltReserveExhaustionMonth + 1;
+        setMetricText(
+          "valNetPayment",
+          `Ø Beitrag: ${formatCurrency(result.averageNetNltPayment)} (ab Monat ${fullFromMonth}: voller NLT-Beitrag)`
+        );
+      } else {
+        setMetricText("valNetPayment", `Ø Beitrag: ${formatCurrency(result.averageNetNltPayment)}`);
+      }
+      setCurrencyMetric("valRemainingReserve", result.remainingReserve);
+      setMetricText("valCoverageRatio", formatPercent(result.coverageRatio));
+      setMetricText("valReactAge", `Reaktivierung: ${result.reactAge.toFixed(1).replace(".", ",")} Jahre`);
+
+      setCurrencyMetric("textTotalDepleted", result.activeDepletionTotal);
+      setCurrencyMetric("valTargetReserve", result.targetReserve);
+      setCurrencyMetric("valGap", result.reserveGap);
+
+      setNumericMetric("valRemainingMonths", result.remainingMonths);
+      setMetricText("textRetirementAge", `${result.inputs.retirementAge}`);
+
+      setCurrencyMetric("valOldPremium", result.oldPremium);
+      setCurrencyMetric("valNewPremium", result.newPremium);
+      const premiumChangeLabel = result.totalIncrease >= 0 ? "Erhöhung" : "Entlastung";
+      setMetricText("valPremiumIncrease", `${formatSignedCurrency(result.totalIncrease)} ${premiumChangeLabel}`);
+      setCurrencyMetric("valBapEffect", result.bapEffect, { signed: true });
+      setCurrencyMetric("valSurcharge", result.monthlyGapRefinancing, { signed: true });
+
+      updateRiskBadge(result.coverageRatio);
+      updateWarnings(validationWarnings, result.warnings);
+      updateAuditPanel(result);
+      updateDetailTable(result);
+      updateReserveChart(result);
+      updatePremiumChart(result);
+    }
+
+    function saveSettings(values) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(values));
+      } catch (_error) {
+        // ignore storage errors in private mode
+      }
+    }
+
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { ...DEFAULTS };
+        const parsed = JSON.parse(raw);
+        return { ...DEFAULTS, ...parsed };
+      } catch (_error) {
+        return { ...DEFAULTS };
+      }
+    }
+
+    function saveUiState(state) {
+      try {
+        const previous = loadUiState();
+        localStorage.setItem(UI_STORAGE_KEY, JSON.stringify({ ...previous, ...state }));
+      } catch (_error) {
+        // ignore storage errors in private mode
+      }
+    }
+
+    function loadUiState() {
+      try {
+        const raw = localStorage.getItem(UI_STORAGE_KEY);
+        if (!raw) return { auditModeEnabled: false };
+        const parsed = JSON.parse(raw);
+        return {
+          auditModeEnabled: Boolean(parsed.auditModeEnabled)
+        };
+      } catch (_error) {
+        return { auditModeEnabled: false };
+      }
+    }
+
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportJson() {
+      if (!latestResult) return;
+
+      const payload = {
+        generatedAt: new Date().toISOString(),
+        model: "NLT-Simulator v2",
+        inputs: latestResult.inputs,
+        results: {
+          initialReserve: latestResult.initialReserve,
+          remainingReserve: latestResult.remainingReserve,
+          targetReserve: latestResult.targetReserve,
+          reserveGap: latestResult.reserveGap,
+          effectiveNltYears: latestResult.effectiveNltYears,
+          gapFromMissingSavings: latestResult.gapFromMissingSavings,
+          gapFromDepletion: latestResult.gapFromDepletion,
+          gapReconciliationDelta: latestResult.gapReconciliationDelta,
+          coverageRatioPercent: latestResult.coverageRatio,
+          oldPremium: latestResult.oldPremium,
+          newPremium: latestResult.newPremium,
+          totalIncrease: latestResult.totalIncrease,
+          bapEffect: latestResult.bapEffect,
+          monthlyGapRefinancing: latestResult.monthlyGapRefinancing,
+          monthlyYieldRate: latestResult.monthlyYield,
+          warnings: latestResult.warnings
+        }
+      };
+
+      downloadFile("nlt-simulation-result.json", JSON.stringify(payload, null, 2), "application/json");
+    }
+
+    function exportCsv() {
+      if (!latestResult) return;
+
+      const rows = [
+        ["generated_at", new Date().toISOString()],
+        ["entry_age", latestResult.inputs.entryAge],
+        ["savings_portion", latestResult.inputs.savingsPortion],
+        ["years_normal", latestResult.inputs.yearsNormal],
+        ["nlt_premium", latestResult.inputs.nltPremium],
+        ["years_nlt", latestResult.inputs.yearsNlt],
+        ["effective_years_nlt", latestResult.effectiveNltYears],
+        ["original_premium", latestResult.inputs.originalPremium],
+        ["retirement_age", latestResult.inputs.retirementAge],
+        ["bap_percent", latestResult.inputs.bapPercent],
+        ["reserve_yield_percent", latestResult.inputs.reserveYield],
+        ["initial_reserve", latestResult.initialReserve],
+        ["remaining_reserve", latestResult.remainingReserve],
+        ["target_reserve", latestResult.targetReserve],
+        ["reserve_gap", latestResult.reserveGap],
+        ["gap_missing_savings", latestResult.gapFromMissingSavings],
+        ["gap_depletion", latestResult.gapFromDepletion],
+        ["gap_reconciliation_delta", latestResult.gapReconciliationDelta],
+        ["coverage_ratio_percent", latestResult.coverageRatio],
+        ["new_premium", latestResult.newPremium],
+        ["total_increase", latestResult.totalIncrease],
+        ["bap_effect", latestResult.bapEffect],
+        ["monthly_gap_refinancing", latestResult.monthlyGapRefinancing]
+      ];
+
+      const csv = rows.map(([key, val]) => `${key},${String(val)}`).join("\n");
+      downloadFile("nlt-simulation-result.csv", csv, "text/csv;charset=utf-8");
+    }
+
+    function formatCurrencyPdf(value) {
+      const safe = Number.isFinite(value) ? value : 0;
+      return `${safe.toLocaleString("de-DE", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      })} EUR`;
+    }
+
+    function formatNumberPdf(value, digits = 6) {
+      return Number(value).toLocaleString("de-DE", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+      });
+    }
+
+    function exportAuditPdf() {
+      if (!latestResult) return;
+
+      const jsPdfNamespace = window.jspdf;
+      if (!jsPdfNamespace || !jsPdfNamespace.jsPDF) {
+        window.alert("PDF-Bibliothek ist nicht geladen. Bitte Seite neu laden.");
+        return;
+      }
+
+      const { jsPDF } = jsPdfNamespace;
+      const doc = new jsPDF({
+        orientation: "portrait",
+        unit: "pt",
+        format: "a4"
+      });
+
+      const margin = 40;
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const contentWidth = pageWidth - margin * 2;
+      let y = 46;
+
+      const ensureSpace = (needed = 20) => {
+        if (y + needed > pageHeight - 40) {
+          doc.addPage();
+          y = 46;
+        }
+      };
+
+      const writeHeading = (text, size = 14) => {
+        ensureSpace(size + 14);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(size);
+        doc.text(text, margin, y);
+        y += size + 10;
+      };
+
+      const writeParagraph = (text, size = 10) => {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(size);
+        const lines = doc.splitTextToSize(text, contentWidth);
+        ensureSpace(lines.length * (size + 3) + 6);
+        doc.text(lines, margin, y);
+        y += lines.length * (size + 3) + 6;
+      };
+
+      const writeKv = (label, value) => {
+        writeParagraph(`${label}: ${value}`, 10);
+      };
+
+      const writeSectionDivider = () => {
+        ensureSpace(12);
+        doc.setDrawColor(203, 213, 225);
+        doc.line(margin, y, pageWidth - margin, y);
+        y += 12;
+      };
+
+      const now = new Date();
+      const fileStamp = now.toISOString().replace(/[:]/g, "-").slice(0, 19);
+
+      writeHeading("NLT Audit Report", 18);
+      writeParagraph(`Generated at: ${now.toISOString()}`, 10);
+      writeParagraph("Model: Monatsscharfe Simulation mit Zins, NLT-Entnahme und Annuitaeten-Refinanzierung.", 10);
+
+      writeSectionDivider();
+      writeHeading("1) Input Parameters", 13);
+      writeKv("Entry age", `${latestResult.inputs.entryAge} years`);
+      writeKv("Savings portion per month", formatCurrencyPdf(latestResult.inputs.savingsPortion));
+      writeKv("Years normal phase", latestResult.inputs.yearsNormal);
+      writeKv("NLT premium per month", formatCurrencyPdf(latestResult.inputs.nltPremium));
+      writeKv("Years in NLT (input)", latestResult.inputs.yearsNlt);
+      writeKv("Years in NLT (simulated, month-rounded)", latestResult.effectiveNltYears.toLocaleString("de-DE", { maximumFractionDigits: 2 }));
+      writeKv("Original premium per month", formatCurrencyPdf(latestResult.inputs.originalPremium));
+      writeKv("Retirement age", `${latestResult.inputs.retirementAge} years`);
+      writeKv("BAP increase p.a.", `${latestResult.inputs.bapPercent.toLocaleString("de-DE", { maximumFractionDigits: 2 })} %`);
+      writeKv("Reserve yield p.a.", `${latestResult.inputs.reserveYield.toLocaleString("de-DE", { maximumFractionDigits: 2 })} %`);
+
+      writeSectionDivider();
+      writeHeading("2) Core Results", 13);
+      writeKv("Initial reserve", formatCurrencyPdf(latestResult.initialReserve));
+      writeKv("Remaining reserve after NLT", formatCurrencyPdf(latestResult.remainingReserve));
+      writeKv("Target reserve", formatCurrencyPdf(latestResult.targetReserve));
+      writeKv("Reserve gap", formatCurrencyPdf(latestResult.reserveGap));
+      writeKv("Coverage ratio", `${latestResult.coverageRatio.toLocaleString("de-DE", { maximumFractionDigits: 2 })} %`);
+      writeKv("Monthly refinancing surcharge", formatCurrencyPdf(latestResult.monthlyGapRefinancing));
+      writeKv("Premium after BAP", formatCurrencyPdf(latestResult.premiumAfterBap));
+      writeKv("New premium", formatCurrencyPdf(latestResult.newPremium));
+      writeKv("Total increase vs. old premium", formatCurrencyPdf(latestResult.totalIncrease));
+
+      writeSectionDivider();
+      writeHeading("3) Formula Trace", 13);
+      writeParagraph(
+        `Gap = Target - Actual = ${formatCurrencyPdf(latestResult.targetReserve)} - ${formatCurrencyPdf(latestResult.remainingReserve)} = ${formatCurrencyPdf(latestResult.reserveGap)}`
+      );
+
+      if (latestResult.monthlyYield <= 0) {
+        writeParagraph(
+          `Refinancing rate (i=0): Gap / n = ${formatCurrencyPdf(latestResult.reserveGap)} / ${latestResult.remainingMonths} = ${formatCurrencyPdf(latestResult.monthlyGapRefinancing)}`
+        );
+      } else {
+        const denominator = 1 - Math.pow(1 + latestResult.monthlyYield, -latestResult.remainingMonths);
+        writeParagraph(
+          `Refinancing rate: Gap * i / (1 - (1 + i)^(-n)) = ${formatCurrencyPdf(latestResult.reserveGap)} * ${formatNumberPdf(latestResult.monthlyYield)} / ${formatNumberPdf(denominator)} = ${formatCurrencyPdf(latestResult.monthlyGapRefinancing)}`
+        );
+      }
+
+      writeParagraph(
+        `New premium = Old * (1 + BAP)^t + surcharge = ${formatCurrencyPdf(latestResult.oldPremium)} * (1 + ${(latestResult.inputs.bapPercent / 100).toLocaleString("de-DE", { maximumFractionDigits: 4 })})^${latestResult.effectiveNltYears.toLocaleString("de-DE", { maximumFractionDigits: 2 })} + ${formatCurrencyPdf(latestResult.monthlyGapRefinancing)} = ${formatCurrencyPdf(latestResult.newPremium)}`
+      );
+
+      writeSectionDivider();
+      writeHeading("4) Gap Decomposition", 13);
+      writeKv("Missing savings + foregone growth", formatCurrencyPdf(latestResult.gapFromMissingSavings));
+      writeKv("Active depletion + interest loss", formatCurrencyPdf(latestResult.gapFromDepletion));
+      writeKv("Reconstructed gap", formatCurrencyPdf(latestResult.reconstructedGap));
+      writeKv("Delta (gap - reconstructed)", formatCurrencyPdf(latestResult.gapReconciliationDelta));
+
+      writeSectionDivider();
+      writeHeading("5) Warnings", 13);
+      if (!latestResult.warnings.length) {
+        writeParagraph("No critical warnings.");
+      } else {
+        latestResult.warnings.forEach((warning, index) => {
+          writeParagraph(`${index + 1}. ${warning}`);
+        });
+      }
+
+      writeSectionDivider();
+      writeHeading("6) NLT Monthly Trace (sample)", 13);
+
+      const sampled = sampledTrace(latestResult.nltTrace, 8, 8);
+      ensureSpace(20);
+      doc.setFont("courier", "bold");
+      doc.setFontSize(9);
+      doc.text("Monat | Reserve_vor [EUR] | Entnahme [EUR] | VN_Anteil [EUR] | Reserve_nach [EUR]", margin, y);
+      y += 12;
+      doc.setFont("courier", "normal");
+
+      if (!sampled.length) {
+        writeParagraph("Keine NLT-Phase vorhanden.", 10);
+      } else {
+        sampled.forEach((row) => {
+          if (row.ellipsis) {
+            ensureSpace(12);
+            doc.text("...", margin, y);
+            y += 12;
+            return;
+          }
+
+          const line = [
+            String(row.month).padStart(5, " "),
+            "|",
+            row.reserveBeforeWithdrawal.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).padStart(18, " "),
+            "|",
+            row.consumed.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).padStart(14, " "),
+            "|",
+            row.insuredPayment.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).padStart(15, " "),
+            "|",
+            row.reserveAfterWithdrawal.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).padStart(17, " ")
+          ].join(" ");
+
+          ensureSpace(12);
+          doc.text(line, margin, y);
+          y += 12;
+        });
+      }
+
+      doc.save(`nlt-audit-report-${fileStamp}.pdf`);
+    }
+
+    function recalculate(commit = true) {
+      const rawInputs = collectInputs();
+      const { values, warnings } = sanitizeInputs(rawInputs);
+
+      if (commit) {
+        setInputValues(values);
+        saveSettings(values);
+      }
+
+      const result = simulate(values);
+      latestResult = result;
+      updateUi(result, warnings);
+    }
+
+    function applyPreset(presetName) {
+      const preset = PRESETS[presetName];
+      if (!preset) return;
+      setInputValues(preset);
+      saveSettings(preset);
+      recalculate(true);
+    }
+
+    function resetToDefaults() {
+      setInputValues(DEFAULTS);
+      byId("presetSelect").value = "baseline";
+      saveSettings(DEFAULTS);
+      recalculate(true);
+    }
+
+    function attachEvents() {
+      INPUT_IDS.forEach((id) => {
+        byId(id).addEventListener("input", () => recalculate(false));
+        byId(id).addEventListener("change", () => recalculate(true));
+      });
+
+      byId("presetSelect").addEventListener("change", (event) => {
+        applyPreset(event.target.value);
+      });
+
+      byId("btnRecalc").addEventListener("click", () => recalculate(true));
+      byId("btnReset").addEventListener("click", resetToDefaults);
+      byId("btnExportJson").addEventListener("click", exportJson);
+      byId("btnExportCsv").addEventListener("click", exportCsv);
+      byId("btnExportPdf").addEventListener("click", exportAuditPdf);
+      byId("auditModeToggle").addEventListener("change", (event) => {
+        auditModeEnabled = event.target.checked;
+        saveUiState({ auditModeEnabled });
+        updateAuditPanel(latestResult);
+      });
+    }
+
+    function init() {
+      const initialValues = loadSettings();
+      const uiState = loadUiState();
+      auditModeEnabled = uiState.auditModeEnabled;
+      byId("auditModeToggle").checked = auditModeEnabled;
+      updateAuditVisibility();
+      setInputValues(initialValues);
+      attachEvents();
+      initHelpTooltips();
+      recalculate(true);
+    }
+
+    window.addEventListener("DOMContentLoaded", init);
+  </script>
 </body>
 </html>
